@@ -146,7 +146,7 @@ function docsPages() {
 function aihData() {
   return { nome: pNome().trim(), ...S.aih, clinica: 'CIRÚRGICA', carater: '1 - ELETIVA', docTipo: '', docNum: '', medico: S.aihMedico, data: dShort() };
 }
-const CONTATO_LAB = 'DESCONTO EM MEDICAÇÕES (OPCIONAL): este contato de laboratório é apenas uma opção para obter a medicação de forma mais barata. O uso é opcional. WhatsApp: (65) 99912-4242';
+const CONTATO_LAB = 'DESCONTO NA ENOXAPARINA (ANTICOAGULANTE) - OPCIONAL: este contato de laboratório é apenas uma opção para obter a enoxaparina de forma mais barata. O uso é opcional. WhatsApp: (65) 99912-4242';
 function aihPages() {
   const nm = pNome();
   void nm;

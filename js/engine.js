@@ -88,7 +88,7 @@ function pageInner(p, forPrint) {
   const m = MARGINS[p.inst];
   const bottom = p.bottom ? `<div class="nota">${esc(p.bottom)}</div>` : '';
   const foot = footHTML(p.inst);
-  const contato = p.contato ? `<div style="margin-bottom:8px;border:1px dashed #777;padding:6px 10px;font-size:9pt;text-align:center;line-height:1.35">${esc(p.contato)}</div>` : '';
+  const contato = p.contato ? `<div style="margin-bottom:8px;border:1px dashed #777;padding:6px 10px;font-size:9pt;text-align:center;line-height:1.35">${esc(p.contato).replace(/^(DESCONTO NA ENOXAPARINA \(ANTICOAGULANTE\) - OPCIONAL:)/, '<b>$1</b>')}</div>` : '';
   return `<div class="pgd" style="min-height:calc(297mm - ${m.top}mm - ${m.bottom}mm)"><div class="pc">${p.html}</div>${bottom}<div style="margin-top:auto">${contato}${foot.replace('margin-top:auto', 'margin-top:0')}</div></div>`;
 }
 function renderPreview(host, pages, idx) {
