@@ -146,12 +146,13 @@ function docsPages() {
 function aihData() {
   return { nome: pNome().trim(), ...S.aih, clinica: 'CIRÚRGICA', carater: '1 - ELETIVA', docTipo: '', docNum: '', medico: S.aihMedico, data: dShort() };
 }
+const CONTATO_LAB = 'DESCONTO EM MEDICAÇÕES (OPCIONAL): este contato de laboratório é apenas uma opção para obter a medicação de forma mais barata. O uso é opcional. WhatsApp: (65) 99912-4242';
 function aihPages() {
   const nm = pNome();
   void nm;
   const aih = rawPage({ id: 'aih', label: 'AIH', cls: 'rawof', html: aihHTML(aihData()) });
   const meia = docPage('metro', { id: 'meia', label: 'Receita da meia', title: 'RECEITA MÉDICA', content: MEIA });
-  const rx = docPage('metro', { id: 'aihrx', label: 'Receita pós-op', title: 'RECEITA MÉDICA', content: posOpTexto(S.prot), bottom: PREVIA, fs: '10pt', lh: 1.35 });
+  const rx = docPage('metro', { id: 'aihrx', label: 'Receita pós-op', title: 'RECEITA MÉDICA', content: posOpTexto(S.prot), bottom: PREVIA, contato: CONTATO_LAB, fs: '10pt', lh: 1.35 });
   return [aih, meia, rx];
 }
 /* ---------- chrome ---------- */

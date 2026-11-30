@@ -78,7 +78,7 @@ function buildDocHTML(d, title, content, fontSize, lh) {
 /* uma página de documento (receita, atestado, orientações...) */
 function docPage(inst, o) {
   const d = Object.assign(baseData(inst), o.date ? { dateStr: fmtLong(o.date) } : {});
-  return { id: o.id, label: o.label, sub: o.sub || '', kind: 'doc', inst, html: buildDocHTML(d, o.title, o.content, o.fs, o.lh), bottom: o.bottom || '' };
+  return { id: o.id, label: o.label, sub: o.sub || '', kind: 'doc', inst, html: buildDocHTML(d, o.title, o.content, o.fs, o.lh), bottom: o.bottom || '', contato: o.contato || '' };
 }
 const rawPage = (o) => ({ id: o.id, label: o.label, sub: o.sub || '', kind: 'raw', cls: o.cls, html: o.html });
 
@@ -88,7 +88,8 @@ function pageInner(p, forPrint) {
   const m = MARGINS[p.inst];
   const bottom = p.bottom ? `<div class="nota">${esc(p.bottom)}</div>` : '';
   const foot = footHTML(p.inst);
-  return `<div class="pgd" style="min-height:calc(297mm - ${m.top}mm - ${m.bottom}mm)"><div class="pc">${p.html}</div>${bottom}${foot}</div>`;
+  const contato = p.contato ? `<div style="margin-bottom:8px;border:1px dashed #777;padding:6px 10px;font-size:9pt;text-align:center;line-height:1.35">${esc(p.contato)}</div>` : '';
+  return `<div class="pgd" style="min-height:calc(297mm - ${m.top}mm - ${m.bottom}mm)"><div class="pc">${p.html}</div>${bottom}<div style="margin-top:auto">${contato}${foot.replace('margin-top:auto', 'margin-top:0')}</div></div>`;
 }
 function renderPreview(host, pages, idx) {
   if (!pages.length) { host.innerHTML = '<div class="hint">Nenhuma página selecionada.</div>'; return; }

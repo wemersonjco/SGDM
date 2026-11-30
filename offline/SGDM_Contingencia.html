@@ -1455,7 +1455,7 @@ function buildDocHTML(d, title, content, fontSize, lh) {
 /* uma página de documento (receita, atestado, orientações...) */
 function docPage(inst, o) {
   const d = Object.assign(baseData(inst), o.date ? { dateStr: fmtLong(o.date) } : {});
-  return { id: o.id, label: o.label, sub: o.sub || '', kind: 'doc', inst, html: buildDocHTML(d, o.title, o.content, o.fs, o.lh), bottom: o.bottom || '' };
+  return { id: o.id, label: o.label, sub: o.sub || '', kind: 'doc', inst, html: buildDocHTML(d, o.title, o.content, o.fs, o.lh), bottom: o.bottom || '', contato: o.contato || '' };
 }
 const rawPage = (o) => ({ id: o.id, label: o.label, sub: o.sub || '', kind: 'raw', cls: o.cls, html: o.html });
 
@@ -1465,7 +1465,8 @@ function pageInner(p, forPrint) {
   const m = MARGINS[p.inst];
   const bottom = p.bottom ? `<div class="nota">${esc(p.bottom)}</div>` : '';
   const foot = footHTML(p.inst);
-  return `<div class="pgd" style="min-height:calc(297mm - ${m.top}mm - ${m.bottom}mm)"><div class="pc">${p.html}</div>${bottom}${foot}</div>`;
+  const contato = p.contato ? `<div style="margin-bottom:8px;border:1px dashed #777;padding:6px 10px;font-size:9pt;text-align:center;line-height:1.35">${esc(p.contato)}</div>` : '';
+  return `<div class="pgd" style="min-height:calc(297mm - ${m.top}mm - ${m.bottom}mm)"><div class="pc">${p.html}</div>${bottom}<div style="margin-top:auto">${contato}${foot.replace('margin-top:auto', 'margin-top:0')}</div></div>`;
 }
 function renderPreview(host, pages, idx) {
   if (!pages.length) { host.innerHTML = '<div class="hint">Nenhuma página selecionada.</div>'; return; }
@@ -1672,12 +1673,13 @@ function docsPages() {
 function aihData() {
   return { nome: pNome().trim(), ...S.aih, clinica: 'CIRÚRGICA', carater: '1 - ELETIVA', docTipo: '', docNum: '', medico: S.aihMedico, data: dShort() };
 }
+const CONTATO_LAB = 'DESCONTO EM MEDICAÇÕES (OPCIONAL): este contato de laboratório é apenas uma opção para obter a medicação de forma mais barata. O uso é opcional. WhatsApp: (65) 99912-4242';
 function aihPages() {
   const nm = pNome();
   void nm;
   const aih = rawPage({ id: 'aih', label: 'AIH', cls: 'rawof', html: aihHTML(aihData()) });
   const meia = docPage('metro', { id: 'meia', label: 'Receita da meia', title: 'RECEITA MÉDICA', content: MEIA });
-  const rx = docPage('metro', { id: 'aihrx', label: 'Receita pós-op', title: 'RECEITA MÉDICA', content: posOpTexto(S.prot), bottom: PREVIA, fs: '10pt', lh: 1.35 });
+  const rx = docPage('metro', { id: 'aihrx', label: 'Receita pós-op', title: 'RECEITA MÉDICA', content: posOpTexto(S.prot), bottom: PREVIA, contato: CONTATO_LAB, fs: '10pt', lh: 1.35 });
   return [aih, meia, rx];
 }
 /* ---------- chrome ---------- */
