@@ -39,10 +39,11 @@ function protocolo(p) {
   return { poso: '1 vez ao dia durante 10 (dez) dias', qtd: '10 SERINGAS', curto: '40 mg 1x ao dia por 10 dias, 10 seringas', motivo: 'IMC menor que 50, sem TEV' };
 }
 const ENOX_ORIG = '1) VERSA ou ENOXAPARINA 40 MG — 01 CAIXA\nAplicar no subcutâneo 1 vez ao dia durante 10 (dez) dias.';
+const enoxBloco = p => p
+  ? `1) ENOXAPARINA (VOLARE) 40 MG — ${protocolo(p).qtd}\nAplicar no subcutâneo ${protocolo(p).poso}.`
+  : '1) ENOXAPARINA (VOLARE) 40 MG — (seringas conforme o protocolo)\nAplicar no subcutâneo (posologia definida pelo protocolo: IMC e história de TEV).';
 function posOpTexto(p) {
-  const bloco = p
-    ? `1) ENOXAPARINA (VOLARE) 40 MG — ${protocolo(p).qtd}\nAplicar no subcutâneo ${protocolo(p).poso}.`
-    : '1) ENOXAPARINA (VOLARE) 40 MG — (seringas conforme o protocolo)\nAplicar no subcutâneo (posologia definida pelo protocolo: IMC e história de TEV).';
+  const bloco = enoxBloco(p);
   const base = PREDEFS.pos_op_gastro;
   if (base.includes(ENOX_ORIG)) return base.replace(ENOX_ORIG, bloco);
   return base.replace(/(USO INJETÁVEL:\s*\n)1\) [^\n]*\n[^\n]*/, '$1' + bloco);
@@ -53,7 +54,7 @@ const S = {
   mod: 'docs', unit: 'metro', doc: 'receita',
   predef: { receita: 'pos_op_gastro', controlado: '', atestado: '', encaminhamento: '', orientacoes: '' },
   text: {}, bundle: { receita: true, atestado: true, orient: true, atb: true, orient_tardio: true, orient_pre: true },
-  prot: null, page: 'main', end: '', cpf: '', acomp: '',
+  prot: null, aihRx: null, page: 'main', end: '', cpf: '', acomp: '',
   meds: [], medsCtrl: [], medVia: 'USO ORAL',
   atb: { antimicrobiano: 'CEFAZOLINA 1g', via: 'EV', posologia: '8/8H', duracao: '24h', justificativa: 'PROFILAXIA CIRURGICA - GASTROPLASTIA' },
   aihTab: 'emitir', aihPage: 'aih', aihBusy: false,
@@ -146,13 +147,15 @@ function docsPages() {
 function aihData() {
   return { nome: pNome().trim(), ...S.aih, clinica: 'CIRÚRGICA', carater: '1 - ELETIVA', docTipo: '', docNum: '', medico: S.aihMedico, data: dShort() };
 }
+/* receita pós-op da AIH: texto editável (só para este paciente; zera depois de emitir) */
+const aihRxTexto = () => S.aihRx == null ? posOpTexto(S.prot) : S.aihRx;
 const CONTATO_LAB = 'DESCONTO NA ENOXAPARINA (ANTICOAGULANTE) - OPCIONAL: este contato de laboratório é apenas uma opção para obter a enoxaparina de forma mais barata. O uso é opcional. WhatsApp: (65) 99912-4242';
 function aihPages() {
   const nm = pNome();
   void nm;
   const aih = rawPage({ id: 'aih', label: 'AIH', cls: 'rawof', html: aihHTML(aihData()) });
   const meia = docPage('metro', { id: 'meia', label: 'Receita da meia', title: 'RECEITA MÉDICA', content: MEIA });
-  const rx = docPage('metro', { id: 'aihrx', label: 'Receita pós-op', title: 'RECEITA MÉDICA', content: posOpTexto(S.prot), bottom: PREVIA, contato: CONTATO_LAB, fs: '10pt', lh: 1.35 });
+  const rx = docPage('metro', { id: 'aihrx', label: 'Receita pós-op', title: 'RECEITA MÉDICA', content: aihRxTexto(), bottom: PREVIA, contato: CONTATO_LAB, fs: '10pt', lh: 1.35 });
   return [aih, meia, rx];
 }
 /* ---------- chrome ---------- */
@@ -259,6 +262,11 @@ function renderAIH() {
       ${medSelect('medSelAih', 'Profissional solicitante *')}
       ${T('f20', '20 · Principais sinais e sintomas clínicos', 'f20', 4)}${T('f21', '21 · Condições que justificam a internação', 'f21')}${T('f22', '22 · Principais resultados de provas diagnósticas', 'f22')}
       <div class="row">${I('f23', '23 · Diagnóstico inicial', 'f23', 'flex:2 1 200px')}${I('f24', '24 · CID-10 principal', 'f24')}</div><div class="row">${I('f27', '27 · Procedimento solicitado', 'f27', 'flex:2 1 260px')}${I('f28', '28 · Código', 'f28')}</div></div></div>
+      <div class="sec"><h4><span class="ms" style="font-size:16px">medication</span>Receita pós-operatória (editável)</h4><div class="stack">
+        <p style="margin:0;color:var(--muted);font-size:13px">Se o paciente tiver alergia a algum medicamento, edite o texto abaixo. A alteração vale só para este paciente e volta ao padrão depois de emitir. A enoxaparina é preenchida ao emitir, conforme IMC e TEV.</p>
+        <div class="chipbar" id="aihRxChip" style="${S.aihRx == null ? 'display:none' : ''}"><span class="ms">edit</span>Texto editado para este paciente.</div>
+        <textarea id="aihRxT" data-aihrx rows="16" aria-label="Texto da receita pós-operatória">${esc(aihRxTexto())}</textarea>
+        <div class="row"><div class="fit"><button class="btn quiet sm" data-aihrxreset ${S.aihRx == null ? 'disabled' : ''}><span class="ms">undo</span>Restaurar texto padrão</button></div></div></div></div>
       <div class="sec"><div class="pack"><h5><span class="ms">layers</span>Ao emitir, imprime 3 documentos</h5><p>AIH, receita da meia compressiva e receita de pós-operatório, com o nome do paciente em todas.</p>${pg.map((p, i) => `<div class="pg"><span class="n">${i + 1}</span><div class="t">${p[1]}<small>${p[2]}</small></div><button class="view" data-aihpage="${p[0]}"><span class="ms" style="font-size:16px">visibility</span>Ver</button></div>`).join('')}</div></div>
       <div class="actions"><button class="btn" data-open="prot-aih" ${S.aihBusy ? 'disabled' : ''}><span class="ms">print</span>Emitir AIH</button></div></div>
       <div class="sheet-wrap"><div class="ptabs">${pg.map(p => `<button data-aihpage="${p[0]}" aria-pressed="${S.aihPage === p[0]}">${p[1]}</button>`).join('')}</div><div id="sheet"></div><div class="hint"><span class="ms" style="font-size:16px">info</span>Ao emitir, só 4 dados ficam salvos: paciente, dados clínicos, médico e data.</div></div></div>`;
@@ -290,6 +298,8 @@ async function emitirAih() {
   if (error) { toast('Erro ao salvar a AIH: ' + error.message); return; }
   S.aihList = null;
   printPages(aihPages());
+  S.aihRx = null; /* o próximo paciente começa com o texto padrão */
+  if (S.mod === 'aih' && S.aihTab === 'emitir') renderAIH();
   toast('AIH salva e 3 documentos enviados para impressão.');
   setTimeout(() => openModal('prontuario'), 400);
 }
@@ -349,6 +359,7 @@ document.addEventListener('click', async e => {
   else if (d.doc) { S.doc = d.doc; S.page = 'main'; render(); }
   else if (d.page) { S.page = d.page; render(); }
   else if (d.aihpage) { S.aihPage = d.aihpage; renderAIH(); }
+  else if ('aihrxreset' in d) { S.aihRx = null; renderAIH(); toast('Receita pós-op restaurada ao texto padrão.'); }
   else if (d.aih) { S.aihTab = d.aih; S.aihList = null; renderAIH(); }
   else if (d.open) openModal(d.open);
   else if (d.aedit) openModal('aedit:' + d.aedit);
@@ -383,7 +394,12 @@ document.addEventListener('click', async e => {
     S.text.exames = cur + v + ';'; renderDocs();
   }
   else if (t.id === 'mOk') {
+    const prevBloco = enoxBloco(S.prot);
     S.prot = { imc: M.imc, tev: M.tev }; delete S.text.receita; closeModal();
+    if (S.aihRx != null) {
+      if (S.aihRx.includes(prevBloco)) S.aihRx = S.aihRx.replace(prevBloco, enoxBloco(S.prot));
+      else if (!S.aihRx.includes(enoxBloco(S.prot))) toast('Você editou a enoxaparina na receita. Confira se a dose bate com o protocolo.');
+    }
     if (M.then === 'prot-aih') await emitirAih();
     else { S.predef.receita = 'pos_op_gastro'; render(); toast('Receita ajustada ao protocolo.'); }
   }
@@ -393,7 +409,7 @@ document.addEventListener('click', async e => {
     if (error) toast('Erro ao salvar: ' + error.message); else { closeModal(); toast('AIH atualizada.'); S.aihList = null; renderAIH(); }
   }
   else if (t.hasAttribute('data-close')) { closeModal(); if (S.mod === 'aih' && S.aihTab === 'emitir') renderAIH(); }
-  else if (t.id === 'clearPt') { $('#pNome').value = ''; S.end = ''; S.cpf = ''; S.acomp = ''; S.prot = null; S.text = {}; S.meds = []; S.medsCtrl = []; render(); toast('Paciente apagado desta aba.'); }
+  else if (t.id === 'clearPt') { $('#pNome').value = ''; S.end = ''; S.cpf = ''; S.acomp = ''; S.prot = null; S.aihRx = null; S.text = {}; S.meds = []; S.medsCtrl = []; render(); toast('Paciente apagado desta aba.'); }
   else if (t.id === 'themeBtn') { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; }
   else if (t.id === 'logoutBtn') { SS.del('sgdm3_ok'); location.reload(); }
   else if (t.id === 'print') printDocs();
@@ -428,6 +444,7 @@ document.addEventListener('input', e => {
   else if (t.id === 'cCpf') { t.value = maskCpf(t.value); S.cpf = t.value; refreshPreview(); }
   else if (t.id === 'aNome') { S.acomp = t.value; if (S.text.acompanhante == null || /esteve como acompanhante/.test(S.text.acompanhante)) delete S.text.acompanhante; const tx = $('#txt'); if (tx) tx.value = getText('acompanhante'); refreshPreview(); }
   else if (t.dataset.atb) { S.atb[t.dataset.atb] = t.value; refreshPreview(); }
+  else if ('aihrx' in t.dataset) { S.aihRx = t.value; S.aihPage = 'aihrx'; document.querySelectorAll('[data-aihpage]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.aihpage === 'aihrx'))); const r = $('[data-aihrxreset]'); if (r) r.disabled = false; const ch = $('#aihRxChip'); if (ch) ch.style.display = ''; refreshPreview(); }
   else if (t.dataset.af) { S.aih[t.dataset.af] = t.value; refreshPreview(); }
   else if (t.id === 'bq') { S.aihQ = t.value; const pos = t.selectionStart; renderAIH(); const n = $('#bq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
   else if (t.id === 'pNome') refreshPreview();
