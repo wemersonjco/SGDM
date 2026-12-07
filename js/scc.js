@@ -75,13 +75,14 @@ function renderCirurgias() {
 }
 function sccLanc(tabs) {
   $('#view').innerHTML = tabs + `<div class="card" style="max-width:640px"><form id="scForm" class="sec"><h4><span class="ms" style="font-size:16px">edit_note</span>Registrar nova cirurgia</h4><div class="stack">
-    <div><label for="scP">Nome do paciente *</label><input id="scP" required autocomplete="off"></div>
+    <div><label for="scP">Nome do paciente *</label><input id="scP" required autocomplete="off" value="${esc(SC.pre || '')}"></div>
     <div class="row"><div><label for="scD">Data da cirurgia *</label><input id="scD" type="date" required value="${sccHoje()}"></div></div>
     <div><label for="scC">Cirurgião principal *</label><select id="scC" required>${cirOpts('', 'Selecione')}</select></div>
     <div class="row"><div><label for="scA1">1º auxiliar</label><select id="scA1">${cirOpts('', 'Nenhum')}</select></div><div><label for="scA2">2º auxiliar</label><select id="scA2">${cirOpts('', 'Nenhum')}</select></div></div>
     <div><label for="scO">Observações</label><textarea id="scO" rows="3"></textarea></div>
     ${SC.cirurgioes.length ? '' : '<div class="chipbar"><span class="ms">info</span>Cadastre os cirurgiões na aba "Cirurgiões" antes de lançar.</div>'}
     <div><button class="btn" type="submit"><span class="ms">check_circle</span>Salvar cirurgia</button></div></div></form></div>`;
+  SC.pre = '';
 }
 function sccDash(tabs) {
   const hoje = sccHoje(), ym = hoje.slice(0, 7);

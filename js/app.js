@@ -232,7 +232,12 @@ function printDocs() {
   const posOp = S.doc === 'receita' && S.predef.receita === 'pos_op_gastro';
   if (posOp && !S.prot) { toast('Preencha o protocolo de enoxaparina (IMC e TEV) antes de imprimir.'); openModal('prot-doc'); return; }
   /* depois de imprimir, zera o protocolo: o próximo paciente precisa ter o IMC informado de novo */
-  printPages(pages, posOp ? () => { resetProt(); render(); toast('Protocolo de enoxaparina zerado. Informe o IMC do próximo paciente.'); } : null);
+  const paciente = pNome().trim();
+  printPages(pages, posOp ? () => {
+    resetProt(); render(); toast('Protocolo de enoxaparina zerado. Informe o IMC do próximo paciente.');
+    /* Hospital Metropolitano: lembra de lançar a cirurgia (faturamento) */
+    if (S.unit === 'metro') { M = { paciente }; openModal('lanc-cir'); }
+  } : null);
 }
 function resetProt() { S.prot = null; delete S.text.receita; }
 
@@ -320,6 +325,11 @@ function openModal(kind) {
     <div class="res" id="mRes"></div></div>
     <footer><button class="btn quiet" data-close>Cancelar</button><button class="btn" id="mOk">${kind === 'prot-aih' ? 'Emitir e imprimir (3 documentos)' : 'Aplicar à receita'}</button></footer></div>`;
     m.hidden = false; updRes(); setTimeout(() => { const i = $('#mImc'); if (i) i.focus(); }, 30);
+  } else if (kind === 'lanc-cir') {
+    m.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><header><h2 id="mt">Lançar na tabela de Cirurgias?</h2><p>Para não esquecer de faturar a cirurgia, lance o paciente agora.</p></header>
+    <div class="mb"><div class="msgbox"><b>${esc(M.paciente || 'Paciente sem nome')}</b></div></div>
+    <footer><button class="btn quiet" data-close>Agora não</button><button class="btn" id="mLanc"><span class="ms">edit_note</span>Sim, lançar cirurgia</button></footer></div>`;
+    m.hidden = false; setTimeout(() => { const b = $('#mLanc'); if (b) b.focus(); }, 30);
   } else if (kind === 'prontuario') {
     const p = protocolo(S.prot);
     M.msg = `Prescrito enoxaparina na seguinte posologia: ENOXAPARINA (VOLARE) 40 MG, ${p.qtd.toLowerCase()}, aplicar no subcutâneo ${p.poso}. IMC ${S.prot.imc} kg/m², ${S.prot.tev === 'sim' ? 'com' : 'sem'} história de TEV. AIH emitida em ${dShort()}.`;
@@ -402,6 +412,10 @@ document.addEventListener('click', async e => {
     }
     if (M.then === 'prot-aih') await emitirAih();
     else { S.predef.receita = 'pos_op_gastro'; render(); toast('Receita ajustada ao protocolo.'); }
+  }
+  else if (t.id === 'mLanc') {
+    const nome = M.paciente || ''; closeModal();
+    SC.tab = 'lanc'; SC.pre = nome; S.mod = 'cir'; SC.loaded = false; chrome(); render();
   }
   else if (t.id === 'mCopy') copyText(M.msg, 'Mensagem copiada.');
   else if (t.id === 'eOk') {
