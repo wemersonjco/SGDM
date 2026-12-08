@@ -145,7 +145,7 @@ function docsPages() {
   return out;
 }
 function aihData() {
-  return { nome: pNome().trim(), ...S.aih, clinica: 'CIRÚRGICA', carater: '1 - ELETIVA', docTipo: '', docNum: '', medico: S.aihMedico, data: dShort() };
+  return { nome: pNome().trim(), ...S.aih, sexo: S.sexo, clinica: 'CIRÚRGICA', carater: '1 - ELETIVA', docTipo: '', docNum: '', medico: S.aihMedico, data: dShort() };
 }
 /* receita pós-op da AIH: texto editável (só para este paciente; zera depois de emitir) */
 const aihRxTexto = () => S.aihRx == null ? posOpTexto(S.prot) : S.aihRx;
@@ -264,7 +264,7 @@ function renderAIH() {
     const I = (id, l, k, w = '') => `<div style="${w}"><label for="${id}">${l}</label><input id="${id}" data-af="${k}" value="${esc(a[k])}"></div>`;
     const pg = [['aih', 'AIH', 'Formulário oficial do SUS'], ['meia', 'Receita da meia', 'Meia de média compressão, 15 dias'], ['aihrx', 'Receita pós-op', 'Enoxaparina conforme IMC e TEV, com aviso de prévia']];
     $('#view').innerHTML = tabs + `<div class="work"><div class="card"><div class="sec"><h4><span class="ms" style="font-size:16px">edit_note</span>Campos da AIH</h4><div class="stack"><p style="margin:0;color:var(--muted);font-size:13px">Estabelecimento, CNES, clínica e caráter vêm preenchidos. O nome do paciente vem da faixa acima. O restante do formulário oficial sai em branco para preenchimento à mão.</p>
-      <div><label for="aihSexo">Sexo do paciente *</label><select id="aihSexo" data-aihsexo><option value="" ${S.sexo === '' ? 'selected' : ''}>Selecione</option><option value="F" ${S.sexo === 'F' ? 'selected' : ''}>Feminino</option><option value="M" ${S.sexo === 'M' ? 'selected' : ''}>Masculino</option></select><div class="hint">Usado só para lembrar do Beta HCG. Não é gravado nem impresso.</div></div>
+      <div><label for="aihSexo">Sexo do paciente *</label><select id="aihSexo" data-aihsexo><option value="" ${S.sexo === '' ? 'selected' : ''}>Selecione</option><option value="F" ${S.sexo === 'F' ? 'selected' : ''}>Feminino</option><option value="M" ${S.sexo === 'M' ? 'selected' : ''}>Masculino</option></select><div class="hint">Sai marcado no campo 9 (Sexo) do formulário e avisa do Beta HCG. Não é gravado no banco.</div></div>
       ${medSelect('medSelAih', 'Profissional solicitante *')}
       ${T('f20', '20 · Principais sinais e sintomas clínicos', 'f20', 4)}${T('f21', '21 · Condições que justificam a internação', 'f21')}${T('f22', '22 · Principais resultados de provas diagnósticas', 'f22')}
       <div class="row">${I('f23', '23 · Diagnóstico inicial', 'f23', 'flex:2 1 200px')}${I('f24', '24 · CID-10 principal', 'f24')}</div><div class="row">${I('f27', '27 · Procedimento solicitado', 'f27', 'flex:2 1 260px')}${I('f28', '28 · Código', 'f28')}</div></div></div>
