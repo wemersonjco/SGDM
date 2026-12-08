@@ -196,6 +196,14 @@ textarea{resize:vertical;line-height:1.6}
 .banner.err{background:var(--warn-soft);color:var(--danger);border-color:var(--danger)}
 .banner .ms{font-size:24px}
 .toast{max-width:min(92vw,420px);text-align:center}
+
+.modal.alert{border:4px solid #b91c1c;animation:alertpulse 1.1s ease-in-out infinite}
+.modal.alert header{background:#b91c1c;color:#fff;padding:16px 22px;border-radius:9px 9px 0 0}
+.modal.alert header h2{color:#fff;margin:0;font-size:22px;display:flex;align-items:center;gap:8px}
+.modal.alert .big{font-size:18px;color:#991b1b;margin:6px 0}
+.modal.alert ul{margin:10px 0;padding-left:20px;line-height:1.6}
+.modal.alert .src{font-size:12px;color:var(--muted);margin:8px 0 0}
+@keyframes alertpulse{0%,100%{box-shadow:0 0 0 0 rgba(185,28,28,.7)}50%{box-shadow:0 0 0 10px rgba(185,28,28,0)}}
 </style>
 </head>
 <body>
@@ -1581,7 +1589,7 @@ const S = {
   mod: 'docs', unit: 'metro', doc: 'receita',
   predef: { receita: 'pos_op_gastro', controlado: '', atestado: '', encaminhamento: '', orientacoes: '' },
   text: {}, bundle: { receita: true, atestado: true, orient: true, atb: true, orient_tardio: true, orient_pre: true },
-  prot: null, aihRx: null, page: 'main', end: '', cpf: '', acomp: '',
+  prot: null, aihRx: null, sexo: '', betaOk: false, page: 'main', end: '', cpf: '', acomp: '',
   meds: [], medsCtrl: [], medVia: 'USO ORAL',
   atb: { antimicrobiano: 'CEFAZOLINA 1g', via: 'EV', posologia: '8/8H', duracao: '24h', justificativa: 'PROFILAXIA CIRURGICA - GASTROPLASTIA' },
   aihTab: 'emitir', aihPage: 'aih', aihBusy: false,
@@ -1791,6 +1799,7 @@ function renderAIH() {
     const I = (id, l, k, w = '') => `<div style="${w}"><label for="${id}">${l}</label><input id="${id}" data-af="${k}" value="${esc(a[k])}"></div>`;
     const pg = [['aih', 'AIH', 'Formulário oficial do SUS'], ['meia', 'Receita da meia', 'Meia de média compressão, 15 dias'], ['aihrx', 'Receita pós-op', 'Enoxaparina conforme IMC e TEV, com aviso de prévia']];
     $('#view').innerHTML = tabs + `<div class="work"><div class="card"><div class="sec"><h4><span class="ms" style="font-size:16px">edit_note</span>Campos da AIH</h4><div class="stack"><p style="margin:0;color:var(--muted);font-size:13px">Estabelecimento, CNES, clínica e caráter vêm preenchidos. O nome do paciente vem da faixa acima. O restante do formulário oficial sai em branco para preenchimento à mão.</p>
+      <div><label for="aihSexo">Sexo do paciente *</label><select id="aihSexo" data-aihsexo><option value="" ${S.sexo === '' ? 'selected' : ''}>Selecione</option><option value="F" ${S.sexo === 'F' ? 'selected' : ''}>Feminino</option><option value="M" ${S.sexo === 'M' ? 'selected' : ''}>Masculino</option></select><div class="hint">Usado só para lembrar do Beta HCG. Não é gravado nem impresso.</div></div>
       ${medSelect('medSelAih', 'Profissional solicitante *')}
       ${T('f20', '20 · Principais sinais e sintomas clínicos', 'f20', 4)}${T('f21', '21 · Condições que justificam a internação', 'f21')}${T('f22', '22 · Principais resultados de provas diagnósticas', 'f22')}
       <div class="row">${I('f23', '23 · Diagnóstico inicial', 'f23', 'flex:2 1 200px')}${I('f24', '24 · CID-10 principal', 'f24')}</div><div class="row">${I('f27', '27 · Procedimento solicitado', 'f27', 'flex:2 1 260px')}${I('f28', '28 · Código', 'f28')}</div></div></div>
@@ -1831,6 +1840,7 @@ async function emitirAih() {
   S.aihList = null;
   printPages(aihPages());
   S.aihRx = null; /* o próximo paciente começa com o texto padrão */
+  S.sexo = ''; S.betaOk = false; /* o próximo paciente precisa ter o sexo informado */
   if (S.mod === 'aih' && S.aihTab === 'emitir') renderAIH();
   toast('AIH salva e 3 documentos enviados para impressão.');
   setTimeout(() => openModal('prontuario'), 400);
@@ -1845,6 +1855,8 @@ function openModal(kind) {
   if (kind === 'prot-doc' || kind === 'prot-aih') {
     if (kind === 'prot-aih' && !pNome().trim()) { toast('Informe o nome do paciente na faixa acima.'); return; }
     if (kind === 'prot-aih' && !S.aihMedico.trim()) { toast('Escolha o profissional solicitante antes de emitir a AIH.'); const sel = $('#medSelAih'); if (sel) { sel.focus(); sel.scrollIntoView({ block: 'center' }); } return; }
+    if (kind === 'prot-aih' && !S.sexo) { toast('Informe o sexo do paciente antes de emitir a AIH.'); const sx = $('#aihSexo'); if (sx) { sx.focus(); sx.scrollIntoView({ block: 'center' }); } return; }
+    if (kind === 'prot-aih' && S.sexo === 'F' && !S.betaOk) return openModal('beta-hcg');
     M = { imc: S.prot ? S.prot.imc : '', tev: S.prot ? S.prot.tev : 'nao', then: kind, msg: '' };
     m.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><header><h2 id="mt">Protocolo de tromboprofilaxia</h2><p>Responda para definir a dose de enoxaparina da receita de pós-operatório.</p></header>
     <div class="mb"><div><label for="mImc">IMC do paciente (kg/m²)</label><input id="mImc" inputmode="decimal" value="${esc(M.imc)}" placeholder="ex.: 44,5"></div>
@@ -1852,6 +1864,13 @@ function openModal(kind) {
     <div class="res" id="mRes"></div></div>
     <footer><button class="btn quiet" data-close>Cancelar</button><button class="btn" id="mOk">${kind === 'prot-aih' ? 'Emitir e imprimir (3 documentos)' : 'Aplicar à receita'}</button></footer></div>`;
     m.hidden = false; updRes(); setTimeout(() => { const i = $('#mImc'); if (i) i.focus(); }, 30);
+  } else if (kind === 'beta-hcg') {
+    m.innerHTML = `<div class="modal alert" role="alertdialog" aria-modal="true" aria-labelledby="mt"><header><h2 id="mt"><span class="ms">warning</span> ATENÇÃO: BETA HCG</h2></header>
+    <div class="mb"><p class="big">Paciente do sexo FEMININO.</p><p class="big"><b>Você já solicitou o pedido de Beta HCG no AGHU?</b></p>
+    <ul><li>Vale para <b>todas as mulheres</b>, independente de laqueadura, idade fértil ou histerectomia.</li><li>Solicitar no AGHU e pedir para <b>coletar na internação</b>.</li><li>No <b>dia da cirurgia</b>, conferir o resultado.</li></ul>
+    <p class="src">Orientação do Dr. Regis, conforme reunião com a direção.</p></div>
+    <footer><button class="btn quiet" data-close>Ainda não (voltar)</button><button class="btn" id="mBeta"><span class="ms">check</span>Sim, já solicitei. Continuar</button></footer></div>`;
+    m.hidden = false; setTimeout(() => { const b = $('#mBeta'); if (b) b.focus(); }, 30);
   } else if (kind === 'lanc-cir') {
     m.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><header><h2 id="mt">Lançar na tabela de Cirurgias?</h2><p>Para não esquecer de faturar a cirurgia, lance o paciente agora.</p></header>
     <div class="mb"><div class="msgbox"><b>${esc(M.paciente || 'Paciente sem nome')}</b></div></div>
@@ -1940,6 +1959,7 @@ document.addEventListener('click', async e => {
     if (M.then === 'prot-aih') await emitirAih();
     else { S.predef.receita = 'pos_op_gastro'; render(); toast('Receita ajustada ao protocolo.'); }
   }
+  else if (t.id === 'mBeta') { S.betaOk = true; closeModal(); openModal('prot-aih'); }
   else if (t.id === 'mLanc') {
     const nome = M.paciente || ''; closeModal();
     SC.tab = 'lanc'; SC.pre = nome; S.mod = 'cir'; SC.loaded = false; chrome(); render();
@@ -1950,7 +1970,7 @@ document.addEventListener('click', async e => {
     if (error) toast('Erro ao salvar: ' + error.message); else { closeModal(); toast('AIH atualizada.'); S.aihList = null; renderAIH(); }
   }
   else if (t.hasAttribute('data-close')) { closeModal(); if (S.mod === 'aih' && S.aihTab === 'emitir') renderAIH(); }
-  else if (t.id === 'clearPt') { $('#pNome').value = ''; S.end = ''; S.cpf = ''; S.acomp = ''; S.prot = null; S.aihRx = null; S.text = {}; S.meds = []; S.medsCtrl = []; render(); toast('Paciente apagado desta aba.'); }
+  else if (t.id === 'clearPt') { $('#pNome').value = ''; S.end = ''; S.cpf = ''; S.acomp = ''; S.prot = null; S.aihRx = null; S.sexo = ''; S.betaOk = false; S.text = {}; S.meds = []; S.medsCtrl = []; render(); toast('Paciente apagado desta aba.'); }
   else if (t.id === 'themeBtn') { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; }
   else if (t.id === 'logoutBtn') { SS.del('sgdm3_ok'); location.reload(); }
   else if (t.id === 'print') printDocs();
@@ -1960,6 +1980,7 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); if (e.key === 'Enter' && e.target.id === 'mImc' && !$('#mOk').disabled) $('#mOk').click(); });
 document.addEventListener('change', e => {
+  if (e.target.id === 'aihSexo') { S.sexo = e.target.value; S.betaOk = false; return; }
   const t = e.target;
   if (t.classList && t.classList.contains('medsel')) { S.medicoId = t.value; LS.set('sgdm3_medico_id', t.value); applyMedico(); refreshPreview(); return; }
   if (t.dataset.pk) { S.bundle[t.dataset.pk] = t.checked; renderDocs(); }
