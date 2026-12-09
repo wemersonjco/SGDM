@@ -244,17 +244,65 @@ function resetProt() { S.prot = null; delete S.text.receita; }
 /* ---------- AIH ---------- */
 async function loadAih() {
   const c = getDb(); if (!c) return toast('Sem conexão com o banco.');
-  const { data, error } = await c.from('aih_registros').select('*').order('data_emissao', { ascending: false }).order('id', { ascending: false });
-  if (error) { toast('Erro ao carregar AIH: ' + error.message); S.aihList = []; return; }
-  S.aihList = data || [];
+  const lista = [];
+  for (let from = 0; ; from += 1000) { /* o banco devolve no máximo 1000 linhas por consulta */
+    const { data, error } = await c.from('aih_registros').select('*').order('data_emissao', { ascending: false }).order('id', { ascending: false }).range(from, from + 999);
+    if (error) { toast('Erro ao carregar AIH: ' + error.message); S.aihList = lista; return; }
+    lista.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  S.aihList = lista;
   if (S.aihTab === 'comp') {
-    const r = await c.from('cirurgias').select('id,paciente,data');
-    S.cirList = r.error ? [] : (r.data || []);
+    /* o banco devolve no máximo 1000 linhas por consulta: busca por páginas para não perder cirurgias */
+    const all = []; S.cirErro = '';
+    for (let from = 0; ; from += 1000) {
+      const r = await c.from('cirurgias').select('id,paciente,data').order('id').range(from, from + 999);
+      if (r.error) { S.cirErro = r.error.message; toast('Erro ao carregar cirurgias: ' + r.error.message); break; }
+      all.push(...(r.data || []));
+      if (!r.data || r.data.length < 1000) break;
+    }
+    S.cirList = all;
   }
 }
+/* cruzamento AIH x Cirurgias: compara os nomes ignorando acento, maiúscula, "de/da/dos", ordem e nomes do meio, e tolera 1 letra de erro de digitação */
+const NOME_STOP = new Set(['DE', 'DA', 'DO', 'DAS', 'DOS', 'E']);
+const nomeToks = x => norm(x).replace(/[^A-Z0-9 ]/g, ' ').split(' ').filter(t => t && !NOME_STOP.has(t));
+function umaLetra(a, b) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, d = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++d > 1) return false;
+    if (a.length > b.length) i++; else if (a.length < b.length) j++; else { i++; j++; }
+  }
+  return d + (a.length - i) + (b.length - j) <= 1;
+}
+function mesmoNome(x, y) {
+  const n = norm(x), m = norm(y); if (!n || !m) return false;
+  if (n === m || n.includes(m) || m.includes(n)) return true;
+  const A = nomeToks(x), B = nomeToks(y); if (A.length < 2 || B.length < 2) return false;
+  const [c, l] = A.length <= B.length ? [A, B] : [B, A];
+  return c.every(t => l.some(u => u === t || (t.length >= 5 && u.length >= 5 && umaLetra(t, u))));
+}
+const diasEntre = (d1, d2) => Math.round((new Date(d1) - new Date(d2)) / 864e5);
+function candidatosAih(a) {
+  return (S.cirList || []).filter(c => mesmoNome(a.nome_paciente, c.paciente));
+}
+/* só conta como operada a cirurgia feita a partir de 30 dias antes da emissão (evita confundir com cirurgia antiga do mesmo nome) */
 function matchAih(a) {
-  const n = norm(a.nome_paciente); if (!n) return null;
-  return (S.cirList || []).find(c => { const m = norm(c.paciente); return m && (m.includes(n) || n.includes(m)); }) || null;
+  const ok = candidatosAih(a).filter(c => !c.data || !a.data_emissao || diasEntre(c.data, a.data_emissao) >= -30);
+  if (!ok.length) return null;
+  ok.sort((x, y) => Math.abs(diasEntre(x.data, a.data_emissao)) - Math.abs(diasEntre(y.data, a.data_emissao)));
+  return ok[0];
+}
+/* dica para pendentes: cirurgia antiga do mesmo nome, ou nome parecido (1ª palavra igual) feito depois da emissão */
+function dicaAih(a) {
+  const antiga = candidatosAih(a).sort((x, y) => (y.data || '').localeCompare(x.data || ''))[0];
+  if (antiga) return `cirurgia anterior em ${fmtIso(antiga.data)}`;
+  const t0 = nomeToks(a.nome_paciente)[0]; if (!t0 || t0.length < 4) return '';
+  const p = (S.cirList || []).find(c => nomeToks(c.paciente)[0] === t0 && (!c.data || !a.data_emissao || diasEntre(c.data, a.data_emissao) >= -30));
+  return p ? `parecido: ${p.paciente} (${fmtIso(p.data)})` : '';
 }
 const chip = (txt, warn) => `<span class="tag ${warn ? 'warn' : ''}">${txt}</span>`;
 function renderAIH() {
@@ -289,8 +337,9 @@ function renderAIH() {
   const kp = comp
     ? `<div class="kpi"><b>${rows.length}</b><span>AIH emitidas</span></div><div class="kpi"><b>${nOper}</b><span>com cirurgia registrada</span></div><div class="kpi"><b>${rows.length - nOper}</b><span>pendentes, sem cirurgia</span></div>`
     : `<div class="kpi"><b>${rows.length}</b><span>AIH emitidas no total</span></div><div class="kpi"><b>${rows.filter(r => String(r.a.data_emissao).startsWith(mes)).length}</b><span>emitidas este mês</span></div>`;
-  $('#view').innerHTML = tabs + `<div class="kpis">${kp}</div><div class="card"><div class="sec"><div class="row"><div style="flex:2 1 240px"><label for="bq">Buscar paciente</label><input id="bq" value="${esc(S.aihQ)}" placeholder="Nome do paciente"></div>${comp ? `<div><label for="bp">Status</label><select id="bp">${[['todos', 'Todos'], ['operado', 'Operado'], ['pendente', 'Pendente']].map(([v, l]) => `<option value="${v}" ${S.aihStatus === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}<div class="fit"><button class="btn line sm" data-csv><span class="ms">table_view</span>Exportar CSV</button></div></div></div>
-  <div class="scroll"><table class="tbl"><thead><tr><th>Paciente</th><th>Emissão</th><th>Médico</th><th>${comp ? 'Cirurgia' : 'Dados clínicos'}</th><th></th></tr></thead><tbody>${vis.length ? vis.map(({ a, c }) => `<tr><td><b>${esc(a.nome_paciente)}</b></td><td>${fmtIso(a.data_emissao)}</td><td>${esc(a.nome_medico)}</td><td>${comp ? (c ? chip('Operado') + ' em ' + fmtIso(c.data) : chip('Pendente', 1)) : esc(String(a.dados_clinicos || '').slice(0, 60))}</td><td style="text-align:right;white-space:nowrap"><button class="x" data-aedit="${a.id}" aria-label="Editar"><span class="ms">edit</span></button><button class="x" data-adel="${a.id}" aria-label="Excluir"><span class="ms">delete</span></button></td></tr>`).join('') : '<tr><td colspan="5" class="empty">Nenhuma AIH encontrada.</td></tr>'}</tbody></table></div></div>`;
+  const erroCir = comp && S.cirErro ? `<div class="banner err"><span class="ms">error</span><div><b>Não foi possível carregar a tabela de cirurgias</b> (${esc(S.cirErro)}). O cruzamento pode mostrar pendentes por engano. Recarregue a aba.</div></div>` : '';
+  $('#view').innerHTML = erroCir + tabs + `<div class="kpis">${kp}</div><div class="card"><div class="sec"><div class="row"><div style="flex:2 1 240px"><label for="bq">Buscar paciente</label><input id="bq" value="${esc(S.aihQ)}" placeholder="Nome do paciente"></div>${comp ? `<div><label for="bp">Status</label><select id="bp">${[['todos', 'Todos'], ['operado', 'Operado'], ['pendente', 'Pendente']].map(([v, l]) => `<option value="${v}" ${S.aihStatus === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}<div class="fit"><button class="btn line sm" data-csv><span class="ms">table_view</span>Exportar CSV</button></div></div></div>
+  <div class="scroll"><table class="tbl"><thead><tr><th>Paciente</th><th>Emissão</th><th>Médico</th><th>${comp ? 'Cirurgia' : 'Dados clínicos'}</th><th></th></tr></thead><tbody>${vis.length ? vis.map(({ a, c }) => `<tr><td><b>${esc(a.nome_paciente)}</b></td><td>${fmtIso(a.data_emissao)}</td><td>${esc(a.nome_medico)}</td><td>${comp ? (c ? chip('Operado') + ' em ' + fmtIso(c.data) : chip('Pendente', 1) + (dicaAih(a) ? ` <small style="color:var(--muted)">${esc(dicaAih(a))}</small>` : '')) : esc(String(a.dados_clinicos || '').slice(0, 60))}</td><td style="text-align:right;white-space:nowrap"><button class="x" data-aedit="${a.id}" aria-label="Editar"><span class="ms">edit</span></button><button class="x" data-adel="${a.id}" aria-label="Excluir"><span class="ms">delete</span></button></td></tr>`).join('') : '<tr><td colspan="5" class="empty">Nenhuma AIH encontrada.</td></tr>'}</tbody></table></div></div>`;
 }
 
 async function emitirAih() {
