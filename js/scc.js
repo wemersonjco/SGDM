@@ -99,9 +99,11 @@ function sccDash(tabs) {
 }
 function sccRows() {
   const q = norm(SC.q);
-  const l = sccSort(sccFiltered()).filter(c => !q || norm(c.paciente).includes(q));
-  if (!l.length) return '<tr><td colspan="8" class="empty">Nenhuma cirurgia encontrada.</td></tr>';
-  return l.map(c => `<tr><td><b>${c.numero_mes || '-'}</b></td><td>${fdate(c.data)}</td><td>${esc(c.paciente)}</td><td>${esc(nm(c.cirurgiao))}</td><td>${esc(nm(c.auxiliar1))}</td><td>${esc(nm(c.auxiliar2))}</td><td>${esc(c.observacoes || '')}</td><td style="white-space:nowrap;text-align:right"><button class="x" data-scedit="${c.id}" aria-label="Editar"><span class="ms">edit</span></button><button class="x" data-scdel="${c.id}" aria-label="Excluir"><span class="ms">delete</span></button></td></tr>`).join('');
+  /* com texto na busca, procura em TODOS os registros (ignora o filtro de período); nomes em qualquer ordem */
+  const toks = q ? q.split(' ') : [];
+  const l = q ? sccSort(SC.list.filter(c => { const n = norm(c.paciente); return toks.every(t => n.includes(t)); })) : sccSort(sccFiltered());
+  if (!l.length) return '<tr><td colspan="8" class="empty">Nenhuma cirurgia encontrada' + (q ? ' em todo o histórico (' + SC.list.length + ' registros)' : '') + '.</td></tr>';
+  return (q ? `<tr><td colspan="8" style="background:var(--bg2,#eef6ff);font-size:12.5px"><b>${l.length}</b> resultado(s) em todo o histórico (${SC.list.length} registros) — o filtro de período não se aplica à busca.</td></tr>` : '') + l.map(c => `<tr><td><b>${c.numero_mes || '-'}</b></td><td>${fdate(c.data)}</td><td>${esc(c.paciente)}</td><td>${esc(nm(c.cirurgiao))}</td><td>${esc(nm(c.auxiliar1))}</td><td>${esc(nm(c.auxiliar2))}</td><td>${esc(c.observacoes || '')}</td><td style="white-space:nowrap;text-align:right"><button class="x" data-scedit="${c.id}" aria-label="Editar"><span class="ms">edit</span></button><button class="x" data-scdel="${c.id}" aria-label="Excluir"><span class="ms">delete</span></button></td></tr>`).join('');
 }
 function sccCir(tabs) {
   $('#view').innerHTML = tabs + `<div class="card" style="max-width:640px"><form id="scCirForm" class="sec"><h4><span class="ms" style="font-size:16px">badge</span>Cadastrar cirurgião</h4><div class="row"><div style="flex:2 1 240px"><label for="scN">Nome do cirurgião *</label><input id="scN" required autocomplete="off"></div><div class="fit"><button class="btn" type="submit"><span class="ms">add</span>Adicionar</button></div></div></form>
