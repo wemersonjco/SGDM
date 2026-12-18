@@ -10,7 +10,7 @@ const SS = {
   del(k) { try { sessionStorage.removeItem(k); } catch (_) {} }
 };
 
-const MODS = [['docs', 'description', 'Documentos médicos'], ['aih', 'hotel', 'AIH'], ['apac', 'request_page', 'APAC'], ['cir', 'monitor_heart', 'Cirurgias'], ['cad', 'settings', 'Cadastros']];
+const MODS = [['docs', 'description', 'Documentos médicos'], ['aih', 'hotel', 'AIH'], ['apac', 'request_page', 'APAC'], ['cir', 'monitor_heart', 'Cirurgias'], ['links', 'link', 'Links úteis'], ['cad', 'settings', 'Cadastros']];
 const DOCS = [['receita', 'prescriptions', 'Receita médica'], ['controlado', 'pill', 'Receituário controlado'], ['atestado', 'assignment_turned_in', 'Atestado médico'], ['acompanhante', 'family_restroom', 'Atestado acompanhante'], ['encaminhamento', 'forward', 'Encaminhamento'], ['relatorio', 'lab_profile', 'Relatório médico'], ['exames', 'biotech', 'Solicitação de exames'], ['orientacoes', 'info', 'Orientações'], ['descricoes', 'content_cut', 'Descrições cirúrgicas'], ['evolucao', 'clinical_notes', 'Evolução / Ambulatório'], ['atb', 'science', 'Laudo de antimicrobianos', 'new']];
 const PREDEF_OPTS = {
   receita: [['pos_op_gastro', 'PÓS-OPERATÓRIO GASTRO'], ['vitaminas_pos', 'VITAMINAS PÓS-OP'], ['ulcera', 'ÚLCERA GÁSTRICA'], ['deficiencias', 'DEFICIÊNCIAS PÓS-OP'], ['kit_parenteral', 'KIT PARENTERAL']],
@@ -59,7 +59,7 @@ const S = {
   atb: { antimicrobiano: 'CEFAZOLINA 1g', via: 'EV', posologia: '8/8H', duracao: '24h', justificativa: 'PROFILAXIA CIRURGICA - GASTROPLASTIA' },
   aihTab: 'emitir', aihPage: 'aih', aihBusy: false,
   aih: { f20: 'PACIENTE PORTADOR DE OBESIDADE GRAU III, REFRATÁRIO A TRATAMENTO CLÍNICO ASSOCIADO A COMORBIDADE (ESTEATOSE HEPÁTICA, ).', f21: 'NECESSIDADE DE TRATAMENTO CIRÚRGICO PARA OBESIDADE', f22: 'ANAMNESE + EXAME FÍSICO + EXAMES DE IMAGEM', f23: 'OBESIDADE', f24: 'E66-0', f27: 'CIRURGIA BARIÁTRICA POR VIDEOLAPAROSCOPIA', f28: '0407010386' },
-  aihMedico: '', medicos: [], medicoId: LS.get('sgdm3_medico_id', ''),
+  aihMedico: '', medicos: [], medicoId: SS.get('sgdm3_ok') === '1' ? LS.get('sgdm3_medico_id', '') : '',
   doctor: '',
   apacTab: 'eda', admin: { desc: '', evo: '', biz: '' },
   aihList: null, cirList: null, aihQ: '', aihStatus: 'todos'
@@ -94,7 +94,7 @@ function initLogin() {
   $('#login').hidden = false;
   $('#loginForm').addEventListener('submit', e => {
     e.preventDefault();
-    if ($('#lu').value.trim().toUpperCase() === LOGIN_USER.toUpperCase() && $('#lp').value === LOGIN_PASS) { SS.set('sgdm3_ok', '1'); showApp(); }
+    if ($('#lu').value.trim().toUpperCase() === LOGIN_USER.toUpperCase() && $('#lp').value === LOGIN_PASS) { SS.set('sgdm3_ok', '1'); LS.set('sgdm3_medico_id', ''); S.medicoId = ''; showApp(); }
     else { $('#lerr').hidden = false; }
   });
 }
@@ -416,8 +416,8 @@ const closeModal = () => { $('#modal').hidden = true; };
 
 function render() {
   chrome();
-  document.querySelector('.pt').hidden = S.mod === 'cir' || S.mod === 'cad';
-  ({ docs: renderDocs, aih: renderAIH, apac: () => renderAPAC(), cir: () => renderCirurgias(), cad: () => renderCad() })[S.mod]();
+  document.querySelector('.pt').hidden = S.mod === 'cir' || S.mod === 'cad' || S.mod === 'links';
+  ({ links: renderLinks, docs: renderDocs, aih: renderAIH, apac: () => renderAPAC(), cir: () => renderCirurgias(), cad: () => renderCad() })[S.mod]();
 }
 
 /* ---------- eventos ---------- */
@@ -486,7 +486,7 @@ document.addEventListener('click', async e => {
   else if (t.hasAttribute('data-close')) { closeModal(); if (S.mod === 'aih' && S.aihTab === 'emitir') renderAIH(); }
   else if (t.id === 'clearPt') { $('#pNome').value = ''; S.end = ''; S.cpf = ''; S.acomp = ''; S.prot = null; S.aihRx = null; S.sexo = ''; S.betaOk = false; S.text = {}; S.meds = []; S.medsCtrl = []; render(); toast('Paciente apagado desta aba.'); }
   else if (t.id === 'themeBtn') { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; }
-  else if (t.id === 'logoutBtn') { SS.del('sgdm3_ok'); location.reload(); }
+  else if (t.id === 'logoutBtn') { SS.del('sgdm3_ok'); LS.set('sgdm3_medico_id', ''); S.medicoId = ''; location.reload(); }
   else if (t.id === 'print') printDocs();
   else if (t.id === 'printApac') { if (!pNome().trim()) return toast('Informe o nome do paciente na faixa acima.'); printPages(apacPages()); }
   else if (t.id === 'copy') { const v = $('#txt') ? $('#txt').value : ($('#admTxt') ? $('#admTxt').value : ''); if (v) copyText(v, 'Texto copiado.'); }
